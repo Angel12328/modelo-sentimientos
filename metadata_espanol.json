@@ -1,0 +1,12 @@
+{
+    "model_name": "modelo_sentimientos_espanol",
+    "dataset_source": "reviews_filmaffinity.csv",
+    "accuracy": 0.6926,
+    "classes": [
+        "Negativo",
+        "Neutral",
+        "Positivo"
+    ],
+    "vectorizer": "TfidfVectorizer(max_features=10000, ngram_range=(1, 2))",
+    "classifier": "LogisticRegression(max_iter=1000)"
+}

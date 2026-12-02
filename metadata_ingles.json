@@ -1,0 +1,12 @@
+{
+    "model_name": "modelo_sentimientos_ingles",
+    "dataset_source": "Reviews.csv",
+    "accuracy": 0.8812,
+    "classes": [
+        "Negativo",
+        "Neutral",
+        "Positivo"
+    ],
+    "vectorizer": "TfidfVectorizer(max_features=15000, stop_words='english', ngram_range=(1, 2))",
+    "classifier": "LogisticRegression(max_iter=1000)"
+}
