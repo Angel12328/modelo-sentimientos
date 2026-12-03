@@ -2,8 +2,9 @@ import json
 import os
 import joblib
 import pandas as pd
+import requests
 import streamlit as st
-from deep_translator import GoogleTranslator
+from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 # ---------------------------------------------------------------------------
 # Configuración de página
@@ -75,8 +76,61 @@ def predict_sentiment(model, text: str):
     return pred, prob_dict
 
 
+def _chunk_text(text: str, max_len: int = 450):
+    words = text.split()
+    chunks, current = [], []
+    current_len = 0
+    for w in words:
+        if current_len + len(w) + 1 > max_len and current:
+            chunks.append(" ".join(current))
+            current = [w]
+            current_len = len(w)
+        else:
+            current.append(w)
+            current_len += len(w) + 1
+    if current:
+        chunks.append(" ".join(current))
+    return chunks or [text[:max_len]]
+
+
+@st.cache_data(show_spinner=False)
 def translate_es_to_en(text: str) -> str:
-    return GoogleTranslator(source="es", target="en").translate(text)
+    errors = []
+
+    # 1) Intento principal con GoogleTranslator (deep-translator)
+    try:
+        res = GoogleTranslator(source="es", target="en").translate(text)
+        if res and res.strip():
+            return res.strip()
+    except Exception as e:
+        errors.append(f"GoogleTranslator: {e}")
+
+    # 2) Respaldo con endpoint público gtx de Google Translate
+    try:
+        resp = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "es", "tl": "en", "dt": "t", "q": text},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        translated = "".join(part[0] for part in data[0] if part and part[0])
+        if translated.strip():
+            return translated.strip()
+    except Exception as e:
+        errors.append(f"Google gtx: {e}")
+
+    # 3) Respaldo con MyMemoryTranslator (dividido en bloques <= 450 caracteres)
+    try:
+        translator = MyMemoryTranslator(source="es-ES", target="en-GB")
+        parts = [translator.translate(chunk) for chunk in _chunk_text(text, 450)]
+        translated = " ".join(p.strip() for p in parts if p and p.strip())
+        if translated:
+            return translated
+    except Exception as e:
+        errors.append(f"MyMemory: {e}")
+
+    raise RuntimeError(" | ".join(errors))
 
 
 def render_prediction(label: str, prob_dict: dict, title: str = "Resultado"):
